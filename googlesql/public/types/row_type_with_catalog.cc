@@ -14,6 +14,8 @@
 // limitations under the License.
 //
 
+#include "googlesql/public/types/row_type_with_catalog.h"
+
 #include <any>
 #include <functional>
 #include <string>
@@ -21,6 +23,7 @@
 #include "googlesql/public/catalog.h"
 #include "googlesql/public/types/row_type.h"
 #include "googlesql/public/types/type.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
@@ -67,5 +70,16 @@ static bool module_initialization_complete = []() {
   return true;
 } ();
 }  // namespace
+
+void EnsureRowTypeCatalogCallbacksLinked() {
+  // Nothing to do: if this translation unit is in the link at all, the static
+  // initializer above has already installed the callbacks (and registration
+  // is deliberately not idempotent, see SetRowTypeHasColumnColumnCallback).
+  // The function exists as a strong, referenceable symbol so that builds
+  // which cannot honour `alwayslink = 1` — a flattened plain archive, where
+  // ordinary member selection would silently drop this object — can force it
+  // into the link by calling this or anchoring it with `-Wl,-u,...`.
+  ABSL_DCHECK(module_initialization_complete);
+}
 
 }  // namespace googlesql
