@@ -133,9 +133,11 @@ cc_library(
 cc_library(
     name = "type_with_catalog_impl",
     srcs = ["row_type_with_catalog.cc"],
+    hdrs = ["row_type_with_catalog.h"],
     deps = [
         ":type",
         "//googlesql/public:catalog",
+        "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/strings:string_view",
