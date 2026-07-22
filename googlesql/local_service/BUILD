@@ -26,11 +26,16 @@ load("@rules_cc//cc:cc_test.bzl", "cc_test")
 # GoogleSQL Server
 package(default_visibility = ["//googlesql/base:googlesql_implementation"])
 
+# The analysis-only half of the local service: every RPC except the
+# Prepare/Evaluate/Unprepare families. This target deliberately does not
+# depend on //googlesql/public:evaluator or the reference implementation, so
+# consumers that only parse and analyze SQL can depend on it without
+# compiling the evaluator.
 cc_library(
-    name = "local_service",
-    srcs = ["local_service.cc"],
+    name = "local_service_analysis",
+    srcs = ["local_service_analysis.cc"],
     hdrs = [
-        "local_service.h",
+        "local_service_analysis.h",
         "state.h",
     ],
     deps = [
@@ -50,8 +55,6 @@ cc_library(
         "//googlesql/public:builtin_function_options",
         "//googlesql/public:catalog",
         "//googlesql/public:constant_evaluator",
-        "//googlesql/public:evaluator",
-        "//googlesql/public:evaluator_table_iterator",
         "//googlesql/public:formatter_options",
         "//googlesql/public:function",
         "//googlesql/public:id_string",
@@ -59,7 +62,6 @@ cc_library(
         "//googlesql/public:lenient_formatter",
         "//googlesql/public:parse_resume_location",
         "//googlesql/public:parse_resume_location_cc_proto",
-        "//googlesql/public:prepared_expression_constant_evaluator",
         "//googlesql/public:simple_catalog",
         "//googlesql/public:simple_catalog_util",
         "//googlesql/public:simple_table_cc_proto",
@@ -81,6 +83,47 @@ cc_library(
         "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/synchronization",
+        "@com_google_absl//absl/types:optional",
+        "@com_google_protobuf//:protobuf",
+    ],
+)
+
+# The full local service: the analysis RPCs plus the
+# Prepare/Evaluate/Unprepare RPC families, which pull in the evaluator and
+# with it the reference implementation.
+cc_library(
+    name = "local_service",
+    srcs = ["local_service.cc"],
+    hdrs = ["local_service.h"],
+    deps = [
+        ":local_service_analysis",
+        ":local_service_cc_proto",
+        "//googlesql/base:map_util",
+        "//googlesql/base:ret_check",
+        "//googlesql/base:status",
+        "//googlesql/common:errors",
+        "//googlesql/proto:options_cc_proto",
+        "//googlesql/public:analyzer",
+        "//googlesql/public:catalog",
+        "//googlesql/public:constant_evaluator",
+        "//googlesql/public:evaluator",
+        "//googlesql/public:evaluator_table_iterator",
+        "//googlesql/public:parse_resume_location",
+        "//googlesql/public:parse_resume_location_cc_proto",
+        "//googlesql/public:prepared_expression_constant_evaluator",
+        "//googlesql/public:simple_catalog",
+        "//googlesql/public:simple_table_cc_proto",
+        "//googlesql/public:type",
+        "//googlesql/public:type_cc_proto",
+        "//googlesql/public:value",
+        "//googlesql/public:value_cc_proto",
+        "@com_google_absl//absl/cleanup",
+        "@com_google_absl//absl/container:flat_hash_set",
+        "@com_google_absl//absl/functional:bind_front",
+        "@com_google_absl//absl/memory",
+        "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:statusor",
+        "@com_google_absl//absl/strings",
         "@com_google_absl//absl/types:optional",
         "@com_google_protobuf//:protobuf",
     ],
