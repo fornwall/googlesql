@@ -18,11 +18,29 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <libgen.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <unistd.h>
+#ifdef _WIN32
+// Windows/MSVC (and clang-cl) lacks <unistd.h> and the POSIX spellings used
+// below: access()/F_OK/W_OK, mkdir()'s mode argument, and the S_ISDIR macro.
+// Provide the minimal equivalents here. The POSIX path (this #else branch plus
+// the #ifdef _WIN32 guards at the call sites further down) is left unchanged,
+// so behavior on Linux/macOS is byte-identical.
+#include <direct.h>  // _mkdir
+#include <io.h>      // _access
+#ifndef F_OK
+#define F_OK 0
+#endif
+#ifndef W_OK
+#define W_OK 2
+#endif
+#ifndef S_ISDIR
+#define S_ISDIR(mode) (((mode) & _S_IFMT) == _S_IFDIR)
+#endif
+#else
+#include <unistd.h>  // access, F_OK, W_OK
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -47,8 +65,19 @@ ABSL_CONST_INIT std::string *log_basename = nullptr;
 // this level is logged.
 ABSL_CONST_INIT int vlog_level = 0;
 
+// Returns the final path component ("basename") of `file_path`, used only to
+// strip the directory from the binary name for the log file name. This is a
+// portable replacement for POSIX basename() from <libgen.h>, which does not
+// exist on Windows and whose two POSIX variants (GNU vs. XSI) disagree about
+// mutating their argument. On Windows both '/' and '\\' separate components.
 const char *GetBasename(const char *file_path) {
   const char *slash = strrchr(file_path, '/');
+#ifdef _WIN32
+  const char *backslash = strrchr(file_path, '\\');
+  if (backslash != nullptr && (slash == nullptr || backslash > slash)) {
+    slash = backslash;
+  }
+#endif
   return slash ? slash + 1 : file_path;
 }
 
@@ -73,9 +102,15 @@ bool EnsureDirectoryExists(const char *path) {
     if (errno != ENOENT) {
       return false;
     }
+#ifdef _WIN32
+    if (_mkdir(path)) {  // Windows _mkdir takes no mode argument.
+      return false;
+    }
+#else
     if (mkdir(path, 0766)) {
       return false;
     }
+#endif
   } else if (!S_ISDIR(dirStat.st_mode)) {
     return false;
   }
@@ -133,10 +168,17 @@ bool InitLogging(const char *directory, const char *file_name, int level) {
     return false;
   }
   std::string log_path = get_log_directory() + get_log_basename();
+#ifdef _WIN32
+  if (_access(log_path.c_str(), F_OK) == 0 &&
+      _access(log_path.c_str(), W_OK) != 0) {
+    return false;
+  }
+#else
   if (access(log_path.c_str(), F_OK) == 0 &&
       access(log_path.c_str(), W_OK) != 0) {
     return false;
   }
+#endif
   return true;
 }
 
