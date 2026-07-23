@@ -1350,7 +1350,7 @@ absl::StatusOr<Value> CastContext::CastValue(
     }
     case FCT(TYPE_DATE, TYPE_DATETIME): {
       DatetimeValue datetime;
-      GOOGLESQL_QCHECK_OK(
+      GOOGLESQL_RETURN_IF_ERROR(
           functions::ConstructDatetime(v.date_value(), TimeValue(), &datetime));
       return Value::Datetime(datetime);
     }

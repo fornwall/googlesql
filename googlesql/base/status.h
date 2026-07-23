@@ -17,8 +17,9 @@
 #ifndef THIRD_PARTY_GOOGLESQL_GOOGLESQL_BASE_STATUS_H_
 #define THIRD_PARTY_GOOGLESQL_GOOGLESQL_BASE_STATUS_H_
 
-#include "absl/status/status.h"  
-#include "absl/status/statusor.h"  
+#include "absl/log/absl_check.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 
 // This is better than ABSL_CHECK((val).ok()) because the embedded
 // error string gets printed by the ABSL_CHECK_EQ.
@@ -27,7 +28,7 @@
 #define GOOGLESQL_DCHECK_OK(val) \
   ABSL_DCHECK_EQ(::absl::OkStatus(), ::googlesql::status_internal::AsStatus((val)))
 #define GOOGLESQL_QCHECK_OK(val) \
-  ABSL_DCHECK_EQ(::absl::OkStatus(), ::googlesql::status_internal::AsStatus((val)))
+  ABSL_QCHECK_EQ(::absl::OkStatus(), ::googlesql::status_internal::AsStatus((val)))
 
 namespace googlesql::status_internal {
 
