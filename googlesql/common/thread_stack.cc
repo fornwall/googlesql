@@ -15,9 +15,27 @@
 
 #include "googlesql/common/thread_stack.h"
 
+#ifdef _WIN32
+// Windows/MSVC (and clang-cl) has neither <pthread.h> nor <unistd.h>. The
+// running thread's stack bounds come from GetCurrentThreadStackLimits (see
+// SetToCurrentThreadStackBoundaries below) rather than pthread attributes;
+// <windows.h> declares it. The POSIX path (this #else branch and the guarded
+// #else branch at the call site) is left unchanged, so behavior on
+// Linux/macOS is byte-identical.
+#include <windows.h>
+// glibc defines PTHREAD_STACK_MIN as 16384; MSVC's CRT has no such macro.
+// Define the same value so the default of --googlesql_enough_stack_bytes is
+// identical across platforms.
+#ifndef PTHREAD_STACK_MIN
+#define PTHREAD_STACK_MIN 16384
+#endif
+#else
 #include <pthread.h>
+#endif
 #include <string.h>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -57,7 +75,17 @@ std::ostream& operator<<(std::ostream& os, const ThreadStackStats& stats) {
 }
 
 void ThreadStackStats::SetToCurrentThreadStackBoundaries() {
-#if defined(__APPLE__)
+#if defined(_WIN32)
+  // Windows 8 / Server 2012 and later expose the running thread's stack
+  // bounds directly, so no pthread attributes are needed. LowLimit is the
+  // lowest and HighLimit the highest address of the current thread's stack
+  // region -- matching the low/high convention used below on Linux.
+  ULONG_PTR stack_low = 0;
+  ULONG_PTR stack_high = 0;
+  GetCurrentThreadStackLimits(&stack_low, &stack_high);
+  thread_stack_low_ = static_cast<std::uintptr_t>(stack_low);
+  thread_stack_high_ = static_cast<std::uintptr_t>(stack_high);
+#elif defined(__APPLE__)
   void* stack_addr = pthread_get_stackaddr_np(pthread_self());
   size_t stack_size = pthread_get_stacksize_np(pthread_self());
   // The Apple stack pointer is to the highest address, the opposite
